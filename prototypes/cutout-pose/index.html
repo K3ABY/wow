@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cutout Pose — Web Prototype</title>
+  <style>
+    :root {
+      --bg: #121014;
+      --panel: #1d1a21;
+      --border: #332e3b;
+      --text: #f3efe6;
+      --muted: #a39ba8;
+      --accent: #f4b942;
+      --good: #4ade80;
+      --warn: #fb923c;
+      --bad: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #221c29 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+    }
+    header {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .layout {
+      width: 100%;
+      max-width: 1040px;
+      display: grid;
+      grid-template-columns: minmax(320px, 500px) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .stage-wrap {
+      position: relative;
+      background: #0b0a0d;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    }
+    canvas#stage {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 5;
+      background: #0d0b10;
+    }
+    .flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease-out;
+    }
+    .flash.active { opacity: 0.9; transition: none; }
+    .stage-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .pill {
+      background: rgba(15, 13, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      backdrop-filter: blur(6px);
+    }
+    .timer-bar-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .timer-bar {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+    .prompt-banner {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      background: rgba(15, 13, 18, 0.88);
+      border: 1px solid rgba(244, 185, 66, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+      backdrop-filter: blur(8px);
+    }
+    .prompt-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .prompt-desc {
+      font-size: 0.85rem;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .meter-track {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--bad);
+      transition: width 0.08s linear, background-color 0.15s ease;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      color: var(--accent);
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button, label.file-btn {
+      background: #2b2633;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, label.file-btn:hover {
+      background: #383143;
+      border-color: #564c66;
+    }
+    button:active { transform: scale(0.98); }
+    button.primary {
+      background: var(--accent);
+      color: #16130d;
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: #ffc857; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      font-size: 0.84rem;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .debug-box {
+      background: #121016;
+      border: 1px solid #2b2633;
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.76rem;
+      line-height: 1.5;
+      color: #c8c1d4;
+      white-space: pre-wrap;
+    }
+    .status-line {
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+    .gallery-section {
+      width: 100%;
+      max-width: 1040px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .gallery-section.visible { display: flex; }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 12px;
+    }
+    .gallery-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .gallery-card img {
+      width: 100%;
+      border-radius: 8px;
+      display: block;
+    }
+    .gallery-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    .score-badge {
+      font-weight: 700;
+      color: var(--accent);
+    }
+    video#webcam { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Cutout Pose — Prototype</h1>
+      <div class="subtitle">เอาหน้า/แขนไปเติมส่วนที่หายไปของภาพ แล้วทำสีหน้าหรือท่าทางให้ตรงก่อนชัตเตอร์ลั่น!</div>
+    </div>
+    <div id="statusPill" class="pill">สถานะ: พร้อมเริ่ม</div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-wrap">
+      <div class="timer-bar-wrap"><div id="timerBar" class="timer-bar"></div></div>
+      <canvas id="stage" width="640" height="800"></canvas>
+      <div id="flash" class="flash"></div>
+
+      <div class="stage-hud-top">
+        <div id="roundPill" class="pill">ด่าน 1 / 5</div>
+        <div id="countdownPill" class="pill">10.0s</div>
+      </div>
+
+      <div class="prompt-banner">
+        <div id="promptTitle" class="prompt-title">กด "เปิดกล้องและเริ่มเล่น" เพื่อเริ่ม</div>
+        <div id="promptDesc" class="prompt-desc">หรือลองกด "โหมดจำลอง (ไม่มีกล้อง)" เพื่อทดสอบระบบ</div>
+        <div class="meter-track"><div id="meterFill" class="meter-fill"></div></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h2>ควบคุมเกม</h2>
+      <div class="btn-row">
+        <button id="btnStartCam" class="primary">📷 เปิดกล้องและเริ่มเล่น</button>
+        <button id="btnStartDemo">🧪 โหมดจำลอง (ไม่มีกล้อง)</button>
+        <button id="btnSnapNow" disabled>📸 ถ่ายเลย (Snap)</button>
+        <button id="btnNextStage" disabled>⏭️ ข้ามด่าน</button>
+        <button id="btnRestart" disabled>🔄 เล่นใหม่</button>
+      </div>
+
+      <div id="demoControls" style="display:none; padding: 10px; background:#262030; border-radius:10px;">
+        <div class="slider-row">
+          <span>Demo Mode: จำลองระดับความเหมือน (<strong id="demoValLabel">35%</strong>)</span>
+          <input id="demoScoreSlider" type="range" min="0" max="100" value="35" />
+        </div>
+      </div>
+
+      <h2>ตัวเลือกภาพตัดเจาะ (Cutout)</h2>
+      <div class="controls-grid">
+        <label class="toggle-row">
+          <input id="chkAutoCutout" type="checkbox" checked />
+          <span>✨ Auto-Cutout (ออโต้ตัดจากภาพ)</span>
+        </label>
+        <label class="toggle-row">
+          <input id="chkAutoAlign" type="checkbox" checked />
+          <span>🎯 Auto-Align 1:1 + หมุนหัว</span>
+        </label>
+        <label class="toggle-row">
+          <input id="chkColorMatch" type="checkbox" checked />
+          <span>🎨 Auto Color-Match กลืนสีผิว</span>
+        </label>
+        <label class="toggle-row">
+          <input id="chkFeather" type="checkbox" checked />
+          <span>🌫️ ขอบฟุ้งเนียน (Feather)</span>
+        </label>
+        <label class="toggle-row">
+          <input id="chkGhost" type="checkbox" />
+          <span>แสดงเงาไกด์ในช่อง</span>
+        </label>
+        <label class="toggle-row">
+          <input id="chkDebug" type="checkbox" checked />
+          <span>แสดง Debug HUD</span>
+        </label>
+      </div>
+
+      <div class="controls-grid">
+        <div class="slider-row">
+          <span>โหมดตัด (สำหรับรูปอัปโหลดเอง)</span>
+          <select id="cutoutTypeSelect" style="background:#2b2633;color:#f3efe6;border:1px solid #332e3b;border-radius:7px;padding:6px 8px;font-size:0.84rem;">
+            <option value="auto" selected>ตามด่านปัจจุบัน</option>
+            <option value="lowerFace">ครึ่งหน้าล่าง (จมูก-ปาก-คาง)</option>
+            <option value="eyes">ช่วงตาและคิ้ว</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <span>ความแรงกลืนสี (<span id="blendLabel">85%</span>)</span>
+          <input id="blendSlider" type="range" min="0" max="100" step="5" value="85" />
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="slider-row">
+          <span>ซูมกล้องในช่อง (<span id="zoomLabel">1.00x</span>)</span>
+          <input id="zoomSlider" type="range" min="0.6" max="2.0" step="0.05" value="1.0" />
+        </div>
+        <div class="slider-row">
+          <span>เลื่อนขึ้น-ลง (<span id="offsetYLabel">0</span>)</span>
+          <input id="offsetYSlider" type="range" min="-120" max="120" step="2" value="0" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <label class="file-btn">
+          🖼️ ลองอัปโหลดรูปมีม/ศิลปะเอง
+          <input id="customImageInput" type="file" accept="image/*" hidden />
+        </label>
+        <button id="btnResetImage" disabled>คืนค่ารูปเดิม</button>
+      </div>
+
+      <div id="statusText" class="status-line">
+        MediaPipe จะโหลดครั้งแรกประมาณ 2–4 วินาที (รันบนเครื่อง 100% ไม่ส่งภาพออกนอกเบราว์เซอร์)
+      </div>
+
+      <div id="debugHud" class="debug-box">Debug HUD: รอเริ่มเกม...</div>
+    </aside>
+  </main>
+
+  <section id="gallerySection" class="gallery-section">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <h2 style="margin:0; color:var(--accent);">🖼️ Exhibition Gallery — ผลงานของคุณ (คะแนนรวม: <span id="totalScore">0</span>%)</h2>
+      <button id="btnPlayAgain" class="primary">🔄 เล่นรอบใหม่อีกครั้ง</button>
+    </div>
+    <div id="galleryGrid" class="gallery-grid"></div>
+  </section>
+
+  <video id="webcam" autoplay playsinline muted></video>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
