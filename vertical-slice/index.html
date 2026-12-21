@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PHAP WOW — พิพิธภัณฑ์มีชีวิต</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="museum-bg"></div>
+
+  <!-- Minimal Top HUD -->
+  <header class="top-bar">
+    <div class="brand-mini">PHAP WOW</div>
+    <div id="roundDots" class="round-dots"></div>
+    <div style="display:flex; gap:8px;">
+      <button id="btnSnapEarly" class="icon-btn" style="display:none;">📸 ถ่ายเลย</button>
+      <button id="btnSettings" class="icon-btn">⚙️ ตั้งค่า</button>
+    </div>
+  </header>
+
+  <!-- Main Museum Stage -->
+  <main class="stage-shell">
+    <div id="frameOuter" class="frame-outer">
+      <div class="frame-inner">
+        <div class="timer-strip"><div id="timerFill" class="timer-fill"></div></div>
+        <canvas id="stage" width="640" height="800"></canvas>
+        <div id="flashLayer" class="flash-layer"></div>
+        <div id="stamp" class="stamp">
+          <div id="stampLetter" class="stamp-letter">S</div>
+          <div id="stampLabel" class="stamp-label">MASTERPIECE!</div>
+          <div id="stampSub" class="stamp-sub">ลูฟวร์โทรมาขอซื้อแล้ว</div>
+        </div>
+      </div>
+    </div>
+
+    <section class="placard">
+      <div class="placard-top">
+        <span id="artTitle" class="art-title">Mona Lisa</span>
+        <span id="artArtist" class="art-artist">Leonardo da Vinci, 1503</span>
+      </div>
+      <div class="mission-row">
+        <span id="missionText" class="mission-text">เตรียมตัวรับชมผลงาน...</span>
+        <span id="matchPct" class="match-pct">0%</span>
+      </div>
+      <div class="curator-meter"><div id="curatorFill" class="curator-fill"></div></div>
+    </section>
+  </main>
+
+  <!-- Settings Drawer (hidden during play) -->
+  <aside id="settingsDrawer" class="drawer hidden">
+    <h3>⚙️ ตั้งค่าพิพิธภัณฑ์</h3>
+    <label class="opt"><input id="chkMirror" type="checkbox" /> กลับด้านกล้อง (Mirror)</label>
+    <label class="opt"><input id="chkMute" type="checkbox" /> ปิดเสียงเพลงและเอฟเฟกต์</label>
+    <label class="file-upload">
+      🖼️ อัปโหลดรูปมีม/ศิลปะเอง (แทนด่านนี้)
+      <input id="customPhotoInput" type="file" accept="image/*" hidden />
+    </label>
+    <button id="btnClearCustom" class="btn-ghost" style="padding:7px;font-size:0.8rem;display:none;">คืนค่ารูปภาพวาดเดิม</button>
+    <div id="demoSliderWrap" style="display:none;">
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:4px;">Demo Match: <strong id="demoVal">40%</strong></div>
+      <input id="demoSlider" type="range" min="0" max="100" value="40" style="width:100%;" />
+    </div>
+  </aside>
+
+  <!-- Title Screen Overlay -->
+  <section id="titleOverlay" class="overlay">
+    <div class="hero-badge">THE LIVING MUSEUM</div>
+    <h1 class="hero-title">PHAP WOW</h1>
+    <p class="hero-sub">
+      ภาพวาดระดับโลกกำลังเสียโฉม! ใช้ใบหน้าและท่าทางของคุณเติมส่วนที่หายไปให้เนียนที่สุดก่อนชัตเตอร์ลั่น
+    </p>
+    <div class="cta-row">
+      <button id="btnPlayCam" class="btn-gold">📷 เปิดกล้องและเริ่มจัดแสดง</button>
+      <button id="btnPlayDemo" class="btn-ghost">🧪 ลองแบบไม่มีกล้อง (Demo)</button>
+    </div>
+    <div id="loadStatus" style="font-size:0.85rem;color:var(--gold-1);min-height:20px;"></div>
+  </section>
+
+  <!-- Grand Exhibition Gallery Overlay -->
+  <section id="galleryOverlay" class="overlay gallery-overlay hidden">
+    <div class="gallery-header">
+      <div class="hero-badge">GRAND EXHIBITION FINALE</div>
+      <h2 style="margin:4px 0 0;font-size:2rem;color:var(--gold-1);">
+        นิทรรศการของคุณ — คะแนนเฉลี่ย <span id="finalAvgScore">0</span>%
+      </h2>
+      <p style="margin:0;color:var(--muted);font-size:0.9rem;">
+        คลิกที่ภาพแต่ละใบเพื่อสลับดู <strong>Before (ต้นฉบับ) / After (หน้าคุณ)</strong>
+      </p>
+      <div class="cta-row">
+        <button id="btnExportPoster" class="btn-gold">🖼️ ดาวน์โหลดโปสเตอร์รวมผลงาน (PNG)</button>
+        <button id="btnToggleAllBefore" class="btn-ghost">👁️ สลับดูภาพต้นฉบับทั้งหมด</button>
+        <button id="btnReplay" class="btn-ghost">🔄 จัดแสดงรอบใหม่</button>
+      </div>
+    </div>
+    <div id="galleryStrip" class="gallery-strip"></div>
+  </section>
+
+  <video id="webcam" autoplay playsinline muted></video>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

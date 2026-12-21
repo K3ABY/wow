@@ -41,6 +41,7 @@ const customImageInput = document.getElementById('customImageInput');
 
 const chkAutoCutout = document.getElementById('chkAutoCutout');
 const chkAutoAlign = document.getElementById('chkAutoAlign');
+const chkMirror = document.getElementById('chkMirror');
 const chkColorMatch = document.getElementById('chkColorMatch');
 const chkFeather = document.getElementById('chkFeather');
 const chkGhost = document.getElementById('chkGhost');
@@ -49,8 +50,10 @@ const cutoutTypeSelect = document.getElementById('cutoutTypeSelect');
 const blendSlider = document.getElementById('blendSlider');
 const blendLabel = document.getElementById('blendLabel');
 const zoomSlider = document.getElementById('zoomSlider');
+const offsetXSlider = document.getElementById('offsetXSlider');
 const offsetYSlider = document.getElementById('offsetYSlider');
 const zoomLabel = document.getElementById('zoomLabel');
+const offsetXLabel = document.getElementById('offsetXLabel');
 const offsetYLabel = document.getElementById('offsetYLabel');
 
 const demoControls = document.getElementById('demoControls');
@@ -94,6 +97,7 @@ let poseLandmarker = null;
 
 let latestMetrics = {};
 let latestCamFace = null; // smoothed { anchorX, anchorY, faceWidthPx, headRoll }
+let inCutoutFrame = false;
 let smoothColorGain = { r: 1, g: 1, b: 1 };
 let lastColorSampleTs = 0;
 let trackingStatus = 'idle';
@@ -455,7 +459,8 @@ function detectFromWebcam(nowMs) {
 
     if (res.faceLandmarks?.length) {
       const cutoutType = getEffectiveCutoutType(stage);
-      const g = extractFaceGeometry(res.faceLandmarks[0], vw, vh, cutoutType, true);
+      const isMirrored = chkMirror.checked;
+      const g = extractFaceGeometry(res.faceLandmarks[0], vw, vh, cutoutType, isMirrored);
       if (g) {
         const next = {
           anchorX: g.anchor.x,
@@ -509,7 +514,9 @@ function drawBlendedCutoutPatch(stage, rect, nowMs) {
 
   patchCtx.clearRect(0, 0, pw, ph);
   const zoom = Number(zoomSlider.value);
+  const offsetX = Number(offsetXSlider.value);
   const offsetY = Number(offsetYSlider.value);
+  const isMirrored = chkMirror.checked;
 
   patchCtx.save();
   if (mode === 'webcam' && video.readyState >= 2) {
@@ -520,27 +527,44 @@ function drawBlendedCutoutPatch(stage, rect, nowMs) {
       // Exact 1:1 landmark-to-landmark affine transform (Scale + Head Roll + Anchor Translation)
       const scale = (activeArtMeta.faceWidth / Math.max(40, latestCamFace.faceWidthPx)) * zoom;
       const deltaRoll = clamp(activeArtMeta.headRoll - latestCamFace.headRoll, -0.45, 0.45);
-      const localAnchorX = activeArtMeta.anchor.x - rect.x;
+      const localAnchorX = activeArtMeta.anchor.x - rect.x + offsetX;
       const localAnchorY = activeArtMeta.anchor.y - rect.y + offsetY;
 
       patchCtx.translate(localAnchorX, localAnchorY);
       patchCtx.rotate(deltaRoll);
       patchCtx.scale(scale, scale);
-      // Draw mirrored video centered on camAnchor
       patchCtx.translate(-latestCamFace.anchorX, -latestCamFace.anchorY);
-      patchCtx.translate(vw, 0);
-      patchCtx.scale(-1, 1);
+      if (isMirrored) {
+        patchCtx.translate(vw, 0);
+        patchCtx.scale(-1, 1);
+      }
       patchCtx.drawImage(video, 0, 0, vw, vh);
+      inCutoutFrame = true;
     } else {
-      // Direct mirrored webcam behind the canvas (for Arm/Pose or manual head alignment)
-      const scale = Math.max(CANVAS_W / vw, CANVAS_H / vh) * zoom;
+      // Manual Face-in-Frame mode: center webcam on the cutout window so the player moves their face into the hole!
+      const baseScale = Math.max(CANVAS_W / vw, CANVAS_H / vh);
+      const scale = baseScale * zoom;
       const dw = vw * scale;
       const dh = vh * scale;
-      const dx = (CANVAS_W - dw) / 2 - rect.x;
-      const dy = (CANVAS_H - dh) / 2 + offsetY - rect.y;
-      patchCtx.translate(dx + dw, dy);
-      patchCtx.scale(-1, 1);
-      patchCtx.drawImage(video, 0, 0, dw, dh);
+      // Map webcam center (vw/2, vh/2) directly to cutout center (pw/2, ph/2) + user offsets
+      const dx = pw / 2 - dw / 2 + offsetX;
+      const dy = ph / 2 - dh / 2 + offsetY;
+      if (isMirrored) {
+        patchCtx.translate(dx + dw, dy);
+        patchCtx.scale(-1, 1);
+        patchCtx.drawImage(video, 0, 0, dw, dh);
+      } else {
+        patchCtx.drawImage(video, dx, dy, dw, dh);
+      }
+
+      // Check whether detected face anchor currently lands inside the cutout window
+      if (latestCamFace) {
+        const px = dx + latestCamFace.anchorX * scale;
+        const py = dy + latestCamFace.anchorY * scale;
+        inCutoutFrame = px >= 0 && px <= pw && py >= 0 && py <= ph;
+      } else {
+        inCutoutFrame = false;
+      }
     }
   } else {
     // Demo mode synthetic cutout
@@ -826,8 +850,8 @@ function updateAndRender(now) {
     const autoTag = activeArtMeta?.detected ? 'AUTO-FACE' : 'FALLBACK';
     const rollDeg = activeArtMeta ? ((activeArtMeta.headRoll * 180) / Math.PI).toFixed(1) : '0.0';
     debugHud.textContent = [
-      `state=${state} | mode=${mode} | fps=${fps.toFixed(0)}`,
-      `cutout=${autoTag} (${getEffectiveCutoutType(stage)}) | artRoll=${rollDeg}° | track=${trackingStatus}`,
+      `state=${state} | mode=${mode} | fps=${fps.toFixed(0)} | mirror=${chkMirror.checked ? 'ON' : 'OFF'}`,
+      `cutout=${autoTag} (${getEffectiveCutoutType(stage)}) | inCutout=${inCutoutFrame ? 'YES' : 'NO'} | track=${trackingStatus}`,
       `colorGain=(R:${smoothColorGain.r.toFixed(2)}, G:${smoothColorGain.g.toFixed(2)}, B:${smoothColorGain.b.toFixed(2)})`,
       `match=${smoothedScore.toFixed(1)}% (raw=${evalResult.score}%) | lock=${holdGoodTime.toFixed(2)}/${AUTO_SNAP_HOLD_SEC}s`,
       `signal: ${evalResult.debugText}`,
@@ -863,6 +887,9 @@ blendSlider.addEventListener('input', () => {
 });
 zoomSlider.addEventListener('input', () => {
   zoomLabel.textContent = `${Number(zoomSlider.value).toFixed(2)}x`;
+});
+offsetXSlider.addEventListener('input', () => {
+  offsetXLabel.textContent = offsetXSlider.value;
 });
 offsetYSlider.addEventListener('input', () => {
   offsetYLabel.textContent = offsetYSlider.value;
